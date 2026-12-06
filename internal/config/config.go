@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/BoonMonkey/gauntlet/internal/bootstrap"
+	"github.com/BoonMonkey/gauntlet/internal/cluster"
 )
 
 func ParseSubcommands() error {
@@ -14,6 +15,7 @@ func ParseSubcommands() error {
 		os.Exit(1)
 	}
 	doctorCmd := flag.NewFlagSet("doctor", flag.ExitOnError)
+	initCmd := flag.NewFlagSet("init", flag.ExitOnError)
 
 	switch os.Args[1] {
 	case "doctor":
@@ -22,6 +24,13 @@ func ParseSubcommands() error {
 		if err != nil {
 			return err
 		}
+	case "init":
+		initCmd.Parse(os.Args[2:])
+		err := cluster.InitCluster()
+		if err != nil {
+			return err
+		}
+	case "destroy":
 	default:
 		help()
 		os.Exit(1)

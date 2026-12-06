@@ -30,13 +30,13 @@ func RunDoctor() error {
 
 	fmt.Println("docker: OK!")
 
-	err = CheckTool("k3d")
+	_, err = CheckTool("k3d")
 	if err != nil {
 		return err
 	}
 	fmt.Println("k3d: OK!")
 
-	err = CheckTool("kubectl")
+	_, err = CheckTool("kubectl")
 	if err != nil {
 		return err
 	}

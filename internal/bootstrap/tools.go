@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -12,15 +13,15 @@ import (
 const k3dVersion = "v5.8.3"
 const kubectlVersion = "v1.32.0"
 
-func CheckTool(toolname string) error {
-	_, err := exec.LookPath(toolname)
+func CheckTool(toolname string) (string, error) {
+	path, err := exec.LookPath(toolname)
 	if err == nil {
-		return nil
+		return path, nil
 	}
 
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return fmt.Errorf("Missing home directory: %v", err)
+		return "", fmt.Errorf("Missing home directory: %v", err)
 	}
 	cachePath := filepath.Join(home, ".gauntlet", "bin")
 
@@ -30,12 +31,22 @@ func CheckTool(toolname string) error {
 		binName = toolname + ".exe"
 	}
 
-	_, err = os.Stat(filepath.Join(cachePath, binName))
+	destPath := filepath.Join(cachePath, binName)
+
+	_, err = os.Stat(destPath)
 	if err != nil {
-		fmt.Println("Would try to download " + toolname)
+		url, err := toolURL(toolname)
+		if err != nil {
+			return "", err
+		}
+		fmt.Println(fmt.Sprintf("Downloading %s...", toolname))
+		err = downloadFile(url, destPath)
+		if err != nil {
+			return "", err
+		}
 	}
 
-	return nil
+	return destPath, nil
 }
 
 func toolURL(toolname string) (string, error) {
@@ -75,5 +86,22 @@ func downloadFile(url, destPath string) error {
 		return fmt.Errorf("Error whilst downloading: %v", resp.Status)
 	}
 
-	os.Create(destPath + ".tmp")
+	tmpPath := destPath + ".tmp"
+
+	out, err := os.Create(tmpPath)
+	if err != nil {
+		return fmt.Errorf("Unable to create temp directory: %v", err)
+	}
+
+	_, err = io.Copy(out, resp.Body)
+	out.Close()
+	if err != nil {
+		os.Remove(tmpPath)
+		return fmt.Errorf("Unable to copy files to temp directory, removing %s: %v", tmpPath, err)
+	}
+
+	os.Chmod(tmpPath, 0o755)
+	os.Rename(tmpPath, destPath)
+
+	return nil
 }
